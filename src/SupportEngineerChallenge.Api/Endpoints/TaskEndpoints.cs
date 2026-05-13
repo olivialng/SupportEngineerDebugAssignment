@@ -14,13 +14,13 @@ public static class TaskEndpoints
         group.MapGet("", async (string userId, int? limit, AppDbContext db, ILogger<Program> logger) =>
         {
             var sw = Stopwatch.StartNew();
-            var all = await db.Tasks.AsNoTracking().ToListAsync();
 
-            var filtered = all
+            var filtered = await db.Tasks
+                .AsNoTracking()
                 .Where(t => t.UserId == userId)
                 .OrderByDescending(t => t.CreatedAt)
                 .Take(Math.Clamp(limit ?? 50, 1, 200))
-                .ToList();
+                .ToListAsync();
 
             sw.Stop();
             logger.LogInformation(
@@ -33,12 +33,18 @@ public static class TaskEndpoints
         group.MapPost("", async (HttpContext ctx, CreateTaskRequest req, AppDbContext db, ILogger<Program> logger) =>
         {
             var clientTimestamp = ctx.Request.Headers["X-Client-Timestamp"].ToString();
-            var hasTimestamp = !string.IsNullOrWhiteSpace(clientTimestamp);
-            logger.LogInformation(
-                "CreateTask request UserId={UserId} Title={Title} X-Client-Timestamp present={HasTimestamp} length={Length}",
-                req?.UserId ?? "(null)", req?.Title ?? "(null)", hasTimestamp, clientTimestamp?.Length ?? 0);
+            // New code for datetime fix
+            var createdAt = DateTime.UtcNow;
 
-            var createdAt = DateTime.Parse(clientTimestamp);
+            if (DateTime.TryParse(clientTimestamp, out var parsed))
+            {
+                createdAt = parsed;
+            }
+        
+            // I removed has timestamp from the logger information. and checked if the datetime was parsable
+            logger.LogInformation(
+                "CreateTask request UserId={UserId} Title={Title} length={Length}",
+                req?.UserId ?? "(null)", req?.Title ?? "(null)", clientTimestamp?.Length ?? 0);
 
             if (string.IsNullOrWhiteSpace(req.UserId) || string.IsNullOrWhiteSpace(req.Title))
                 return Results.BadRequest(new { message = "userId and title are required" });

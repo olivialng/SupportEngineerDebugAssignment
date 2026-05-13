@@ -1,5 +1,10 @@
 namespace SupportEngineerChallenge.Api.Models;
 
+// public enum TaskStatus {
+//     Open, 
+//     Done
+// }
+
 public class TaskItem
 {
     public int Id { get; set; }
